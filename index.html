@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrismaX ID Card Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Cormorant+Garamond:wght@300;400;600&family=Bebas+Neue&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+:root {
+  --gold: #c9a96e;
+  --gold2: #e8d5b0;
+  --dark: #1a1008;
+  --brown: #3d2b1a;
+  --cream: #f5f0e8;
+  --shadow: rgba(0,0,0,0.6);
+}
+
+body {
+  min-height: 100vh;
+  font-family: 'Lato', sans-serif;
+  color: #fff;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* PAGE BACKGROUND = image 3 (gold/robot running) — user replaces src */
+.page-bg {
+  position: fixed; inset: 0; z-index: 0;
+  background: linear-gradient(135deg, #2a1f0e 0%, #8b6914 35%, #c9a550 60%, #f5e8c0 100%);
+  background-size: cover;
+  background-position: center;
+}
+/* Diagonal geometric overlay matching image3 */
+.page-bg::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(135deg, rgba(20,12,4,0.75) 0%, transparent 50%, rgba(201,169,110,0.2) 100%);
+}
+/* White diagonal slash like image 2 */
+.page-bg::after {
+  content: '';
+  position: absolute;
+  top: -10%; left: -5%;
+  width: 55%; height: 130%;
+  background: rgba(245,240,232,0.06);
+  transform: skewX(-12deg);
+  pointer-events: none;
+}
+
+/* ROBOT image — positioned to hold card */
+.robot-wrap {
+  display: none;
+  position: fixed;
+  bottom: 0; right: -20px;
+  width: clamp(220px, 28vw, 420px);
+  z-index: 5;
+  pointer-events: none;
+  filter: drop-shadow(-8px 0 40px rgba(0,0,0,0.7));
+  animation: robotFloat 4s ease-in-out infinite;
+}
+.robot-wrap.visible { display: block; }
+@keyframes robotFloat {
+  0%,100%{ transform: translateY(0); }
+  50%{ transform: translateY(-12px); }
+}
+.robot-wrap img { width: 100%; height: auto; display: block; }
+
+/* ── MAIN LAYOUT ── */
+.page-inner {
+  position: relative; z-index: 2;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 20px 80px;
+}
+
+/* HEADER */
+.site-header {
+  display: flex; align-items: center; gap: 14px;
+  margin-bottom: 10px;
+}
+.px-logo-header {
+  width: 54px; height: 54px;
+  background: rgba(245,240,232,0.12);
+  border: 1.5px solid var(--gold);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(8px);
+}
+.px-logo-header svg { width: 38px; height: 38px; }
+
+h1 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  letter-spacing: .12em;
+  background: linear-gradient(90deg, #c9a96e, #f5e8c0, #c9a96e);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.subtitle {
+  color: rgba(245,240,232,0.45);
+  font-size: 0.82rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin-bottom: 36px;
+  text-align: center;
+}
+
+/* ── FORM ── */
+.form-wrap {
+  width: 100%; max-width: 540px;
+  background: rgba(15,10,5,0.6);
+  border: 1px solid rgba(201,169,110,0.3);
+  border-radius: 18px;
+  padding: 30px 28px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+  margin-bottom: 40px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.full { grid-column: 1 / -1; }
+
+label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--gold);
+  margin-bottom: 5px;
+}
+
+input[type=text], input[type=date], select {
+  width: 100%;
+  background: rgba(201,169,110,0.07);
+  border: 1px solid rgba(201,169,110,0.25);
+  border-radius: 9px;
+  padding: 10px 14px;
+  color: var(--cream);
+  font-family: 'Lato', sans-serif;
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color .2s, background .2s;
+  -webkit-appearance: none;
+}
+input:focus, select:focus {
+  border-color: var(--gold);
+  background: rgba(201,169,110,0.13);
+}
+input::placeholder { color: rgba(245,240,232,0.2); }
+select option { background: #1a1008; color: #f5f0e8; }
+
+/* Photo upload */
+.photo-row {
+  display: flex; align-items: center; gap: 12px;
+}
+#photo-preview {
+  width: 62px; height: 62px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 2px solid var(--gold);
+  display: none;
+  flex-shrink: 0;
+}
+.upload-btn {
+  flex: 1;
+  padding: 10px 16px;
+  background: rgba(201,169,110,0.1);
+  border: 1.5px dashed var(--gold);
+  border-radius: 9px;
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: .04em;
+  cursor: pointer;
+  text-align: center;
+  transition: background .2s;
+}
+.upload-btn:hover { background: rgba(201,169,110,0.2); }
+input[type=file] { display: none; }
+
+.gen-btn {
+  width: 100%; margin-top: 22px;
+  padding: 14px;
+  background: linear-gradient(90deg, #8b6914, #c9a96e, #e8d5b0, #c9a96e, #8b6914);
+  background-size: 200% auto;
+  border: none; border-radius: 10px;
+  color: #1a1008;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.15rem;
+  letter-spacing: .14em;
+  cursor: pointer;
+  animation: shimmer 3s linear infinite;
+  box-shadow: 0 4px 24px rgba(201,169,110,0.35);
+  transition: transform .15s;
+}
+.gen-btn:hover { transform: translateY(-2px); }
+@keyframes shimmer { to { background-position: 200% center; } }
+
+/* ── CARD SECTION ── */
+#card-section { display: none; flex-direction: column; align-items: center; gap: 24px; }
+#card-section.visible { display: flex; }
+
+/* THE CARD */
+#id-card {
+  position: relative;
+  width: 540px;
+  max-width: 95vw;
+  height: 330px;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(201,169,110,0.4),
+    0 20px 60px rgba(0,0,0,0.7),
+    0 0 80px rgba(201,169,110,0.12);
+}
+
+/* Card bg = image 4 (brown gradient) via CSS fallback */
+.card-bg {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 30% 40%, #7a5c3a 0%, #3d2b1a 40%, #1a0f08 80%, #0d0705 100%);
+  background-size: cover;
+  background-position: center;
+}
+
+/* Topo wave lines matching original */
+.card-topo {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    repeating-radial-gradient(ellipse 800px 400px at 25% 35%,
+      transparent 0, transparent 24px,
+      rgba(201,169,110,0.08) 24px, rgba(201,169,110,0.08) 25px),
+    repeating-radial-gradient(ellipse 600px 300px at 75% 65%,
+      transparent 0, transparent 18px,
+      rgba(201,169,110,0.05) 18px, rgba(201,169,110,0.05) 19px);
+}
+
+/* Diagonal light slash */
+.card-slash {
+  position: absolute;
+  top: -20%; left: -5%;
+  width: 45%; height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(245,240,232,0.04), transparent);
+  transform: skewX(-10deg);
+  pointer-events: none;
+}
+
+/* gold top border glow */
+.card-glow-top {
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), #f5e8c0, var(--gold), transparent);
+}
+
+/* CARD INNER */
+.card-inner {
+  position: relative; z-index: 3;
+  width: 100%; height: 100%;
+  padding: 20px 22px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* TOP ROW */
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.brand-block { display: flex; align-items: center; gap: 10px; }
+
+.px-logo-card {
+  width: 34px; height: 34px;
+  background: rgba(245,240,232,0.08);
+  border: 1px solid rgba(201,169,110,0.5);
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+}
+.px-logo-card svg { width: 24px; height: 24px; }
+
+.brand-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 2em;
+  letter-spacing: .1em;
+  background: linear-gradient(90deg, #c9a96e, #f5e8c0);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+}
+
+.card-id-num {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 0.7em;
+  letter-spacing: .15em;
+  color: rgba(201,169,110,0.5);
+}
+
+/* MIDDLE ROW */
+.card-mid {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  flex: 1;
+  padding: 8px 0 4px;
+}
+
+/* Photo */
+.card-photo-box {
+  width: 90px; height: 90px;
+  border-radius: 10px;
+  border: 2px solid var(--gold);
+  background: rgba(201,169,110,0.1);
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.5), 0 0 20px rgba(201,169,110,0.2);
+}
+.card-photo-box img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+
+/* Info */
+.card-info { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+
+.card-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.55em;
+  color: var(--cream);
+  line-height: 1;
+  text-shadow: 0 2px 12px rgba(0,0,0,0.5);
+}
+
+.info-line {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 0.62em;
+  color: rgba(201,169,110,0.7);
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.info-line .dot {
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--gold);
+  flex-shrink: 0;
+}
+.info-line .val { color: var(--cream); font-weight: 400; text-transform: none; letter-spacing: 0; }
+
+/* Divider line */
+.info-divider {
+  width: 100%; height: 1px;
+  background: linear-gradient(90deg, var(--gold), transparent);
+  margin: 2px 0;
+}
+
+/* QR — top right (purple area) */
+.card-qr {
+  width: 82px; height: 82px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 5px;
+  flex-shrink: 0;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.5), 0 0 0 1.5px rgba(201,169,110,0.3);
+  align-self: flex-start;
+}
+.card-qr canvas { width: 100%; height: 100%; }
+
+/* BOTTOM ROW */
+.card-bot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+/* Barcode */
+.card-barcode { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.barcode-lines { display: flex; gap: 2px; align-items: flex-end; height: 24px; }
+.barcode-lines span { display: block; width: 2px; background: rgba(201,169,110,0.6); border-radius: 1px; }
+.barcode-txt {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 0.55em;
+  letter-spacing: .12em;
+  color: rgba(201,169,110,0.4);
+}
+
+/* Bottom right P(x) logo */
+.card-px-bot {
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0.85;
+  filter: drop-shadow(0 2px 8px rgba(201,169,110,0.3));
+}
+.card-px-bot svg { width: 72px; height: 52px; }
+
+/* Birds */
+.card-birds {
+  position: absolute; top: 12%; right: 5%;
+  font-size: 0.65em; color: rgba(201,169,110,0.3);
+  z-index: 4; pointer-events: none;
+}
+
+/* ── DOWNLOAD BTN ── */
+.dl-btn {
+  padding: 13px 42px;
+  background: linear-gradient(90deg, #6b4f10, #c9a96e, #e8d5b0, #c9a96e, #6b4f10);
+  background-size: 200% auto;
+  border: none; border-radius: 50px;
+  color: #1a1008;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1rem;
+  letter-spacing: .12em;
+  cursor: pointer;
+  animation: shimmer 3s linear infinite;
+  box-shadow: 0 4px 24px rgba(201,169,110,0.35);
+}
+.dl-btn:hover { opacity: .85; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 580px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .full { grid-column: 1; }
+  #id-card { height: auto; min-height: 280px; }
+  .card-photo-box { width: 70px; height: 70px; }
+  .card-name { font-size: 1.2em; }
+}
+</style>
+</head>
+<body>
+
+<!-- PAGE BACKGROUND -->
+<div class="page-bg"></div>
+
+<!-- ROBOT (visible after generate) -->
+<div class="robot-wrap" id="robot-wrap">
+  <!-- Replace src with your robot image path when deploying -->
+  <img src="1000027511.png" alt="robot" id="robot-img"
+    onerror="this.style.display='none'">
+</div>
+
+<div class="page-inner">
+
+  <!-- HEADER -->
+  <div class="site-header">
+    <div class="px-logo-header">
+      <!-- P(x) SVG Logo matching image 5 -->
+      <svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <text x="4" y="42" font-family="'Playfair Display',serif" font-size="40" font-weight="700" fill="#c9a96e">P</text>
+        <text x="30" y="36" font-family="'Playfair Display',serif" font-size="16" fill="#c9a96e">(x)</text>
+      </svg>
+    </div>
+    <h1>PrismaX</h1>
+  </div>
+  <p class="subtitle">Official Identity Card Generator</p>
+
+  <!-- FORM -->
+  <div class="form-wrap">
+    <div class="form-grid">
+
+      <div class="full">
+        <label>Display Name</label>
+        <input type="text" id="inp-name" placeholder="Your Name" maxlength="20">
+      </div>
+
+      <div>
+        <label>Role / Title</label>
+        <select id="inp-role">
+          <option value="">— Select Role —</option>
+          <option>PrismaX Team</option>
+          <option>PrismaX Preserver</option>
+          <option>Groundbreaker</option>
+          <option>Navigational</option>
+          <option>Stabilized</option>
+          <option>Exploratory</option>
+          <option>Proactive</option>
+          <option>Assistive</option>
+          <option>Reactive</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Region</label>
+        <input type="text" id="inp-region" placeholder="e.g. Dhaka, BD" maxlength="20">
+      </div>
+
+      <div class="full">
+        <label>Joined Date</label>
+        <input type="date" id="inp-date">
+      </div>
+
+      <div class="full">
+        <label>Website / Username</label>
+        <input type="text" id="inp-website" placeholder="prismax.io or @username" maxlength="30">
+      </div>
+
+      <div class="full">
+        <label>Profile Photo</label>
+        <div class="photo-row">
+          <img id="photo-preview" src="" alt="">
+          <label for="file-inp" class="upload-btn">📷 ছবি Upload করো</label>
+          <input type="file" id="file-inp" accept="image/*">
+        </div>
+      </div>
+
+    </div>
+    <button class="gen-btn" onclick="generateCard()">✦ GENERATE ID CARD ✦</button>
+  </div>
+
+  <!-- CARD OUTPUT -->
+  <section id="card-section">
+    <div id="id-card">
+      <!-- Layers -->
+      <div class="card-bg" id="card-bg-el"></div>
+      <div class="card-topo"></div>
+      <div class="card-slash"></div>
+      <div class="card-glow-top"></div>
+      <div class="card-birds">✦ ✦</div>
+
+      <div class="card-inner">
+
+        <!-- TOP -->
+        <div class="card-top">
+          <div class="brand-block">
+            <div class="px-logo-card">
+              <svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+                <text x="4" y="42" font-family="'Playfair Display',serif" font-size="40" font-weight="700" fill="#c9a96e">P</text>
+                <text x="30" y="36" font-family="'Playfair Display',serif" font-size="16" fill="#c9a96e">(x)</text>
+              </svg>
+            </div>
+            <div class="brand-name">PrismaX</div>
+          </div>
+          <div class="card-id-num" id="card-id-num">ID · 000001</div>
+        </div>
+
+        <!-- MIDDLE -->
+        <div class="card-mid">
+          <!-- Photo -->
+          <div class="card-photo-box">
+            <img id="card-photo"
+              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect fill='%233d2b1a' width='100' height='100'/%3E%3Ctext x='50' y='58' text-anchor='middle' font-size='36' fill='%23c9a96e'%3E✦%3C/text%3E%3C/svg%3E"
+              alt="">
+          </div>
+
+          <!-- Info -->
+          <div class="card-info">
+            <div class="card-name" id="card-name">Your Name</div>
+            <div class="info-divider"></div>
+            <div class="info-line"><div class="dot"></div> ROLE <span class="val" id="card-role">Member</span></div>
+            <div class="info-line"><div class="dot"></div> REGION <span class="val" id="card-region">—</span></div>
+            <div class="info-line"><div class="dot"></div> JOINED <span class="val" id="card-joined">—</span></div>
+            <div class="info-line"><div class="dot"></div> <span class="val" id="card-website">prismax.io</span></div>
+          </div>
+
+          <!-- QR top-right in mid -->
+          <div class="card-qr">
+            <canvas id="qr-mid-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- BOTTOM -->
+        <div class="card-bot">
+          <div class="card-barcode">
+            <div class="barcode-lines" id="barcode-el"></div>
+            <div class="barcode-txt" id="barcode-txt">PRISMAX · 000001</div>
+          </div>
+
+          <!-- Bottom right: P(x) logo -->
+          <div class="card-px-bot">
+            <svg viewBox="0 0 80 60" xmlns="http://www.w3.org/2000/svg">
+              <text x="2" y="50" font-family="'Playfair Display',serif" font-size="56" font-weight="700" fill="#c9a96e">P</text>
+              <text x="42" y="44" font-family="'Playfair Display',serif" font-size="22" fill="#c9a96e">(x)</text>
+            </svg>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <button class="dl-btn" onclick="downloadCard()">⬇ DOWNLOAD CARD</button>
+  </section>
+
+</div><!-- page-inner -->
+
+<!-- QRCode & html2canvas -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dom-to-image/2.6.0/dom-to-image.min.js"></script>
+
+<script>
+let userPhoto = null;
+let cardCount = 0;
+
+document.getElementById('file-inp').addEventListener('change', function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    userPhoto = ev.target.result;
+    const p = document.getElementById('photo-preview');
+    p.src = userPhoto;
+    p.style.display = 'block';
+  };
+  r.readAsDataURL(file);
+});
+
+/* ── Minimal QR encoder (no external lib needed) ── */
+function makeQR(canvasEl, text, size) {
+  // Use a reliable QR API via image
+  canvasEl.width = size;
+  canvasEl.height = size;
+  const ctx = canvasEl.getContext('2d');
+  // Draw white background first
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+
+  // Draw QR via Google Charts API (reliable, no auth needed)
+  const encodedText = encodeURIComponent(text || 'https://prismax.io');
+  const url = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodedText}&color=1a1008&bgcolor=ffffff&margin=2`;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => { ctx.drawImage(img, 0, 0, size, size); };
+  img.onerror = () => {
+    // Fallback: draw simple placeholder pattern
+    drawFallbackQR(ctx, size);
+  };
+  img.src = url;
+}
+
+function drawFallbackQR(ctx, size) {
+  const cell = size / 21;
+  const pattern = [
+    [1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1],
+    [1,0,0,0,0,0,1,0,1,0,1,0,1,0,1,0,0,0,0,0,1],
+    [1,0,1,1,1,0,1,0,0,1,0,1,0,0,1,0,1,1,1,0,1],
+    [1,0,1,1,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1],
+    [1,0,1,1,1,0,1,0,0,0,1,0,0,0,1,0,1,1,1,0,1],
+    [1,0,0,0,0,0,1,0,1,0,1,0,1,0,1,0,0,0,0,0,1],
+    [1,1,1,1,1,1,1,0,1,0,1,0,1,0,1,1,1,1,1,1,1],
+    [0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0],
+    [1,0,1,1,0,0,1,1,0,1,1,0,0,1,1,0,1,0,0,1,0],
+    [0,1,0,0,1,0,0,0,1,0,1,0,1,0,0,1,0,1,0,0,1],
+    [1,0,1,0,1,1,1,1,0,0,1,1,0,1,1,0,1,0,1,0,1],
+    [0,0,0,1,0,0,0,0,1,0,0,0,1,0,0,1,0,0,1,1,0],
+    [1,1,0,0,1,0,1,1,0,1,0,1,0,1,1,0,1,1,0,0,1],
+    [0,0,0,0,0,0,0,0,1,0,1,0,1,0,1,0,0,0,0,1,0],
+    [1,1,1,1,1,1,1,0,0,1,0,0,0,1,0,1,0,1,0,0,1],
+    [1,0,0,0,0,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,0],
+    [1,0,1,1,1,0,1,1,0,1,0,1,0,0,0,1,0,0,0,1,0],
+    [1,0,1,1,1,0,1,0,1,0,1,0,0,1,1,0,1,0,1,0,1],
+    [1,0,1,1,1,0,1,0,0,1,0,1,1,0,0,1,0,1,0,0,1],
+    [1,0,0,0,0,0,1,0,1,0,0,0,1,0,1,0,1,0,1,1,0],
+    [1,1,1,1,1,1,1,0,0,1,0,1,0,1,0,1,0,1,0,0,1],
+  ];
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+  pattern.forEach((row, r) => {
+    row.forEach((val, c) => {
+      if(val) {
+        ctx.fillStyle = '#1a1008';
+        ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    });
+  });
+}
+
+function buildBarcode(id) {
+  const el = document.getElementById(id);
+  el.innerHTML = '';
+  [14,20,10,18,24,12,20,16,8,22,14,18,10,16,24,12,20,8,18,14,22,10,16,20,12,24,8,18,14,16].forEach(h => {
+    const s = document.createElement('span');
+    s.style.height = h + 'px';
+    el.appendChild(s);
+  });
+}
+
+function formatDate(val){
+  if(!val) return '—';
+  const [y,m,d] = val.split('-');
+  const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  return `${d} ${months[parseInt(m)-1]} ${y}`;
+}
+
+function generateCard() {
+  const name    = document.getElementById('inp-name').value.trim() || 'Your Name';
+  const role    = document.getElementById('inp-role').value || 'Member';
+  const region  = document.getElementById('inp-region').value.trim() || '—';
+  const dateVal = document.getElementById('inp-date').value;
+  const website = document.getElementById('inp-website').value.trim() || 'prismax.io';
+
+  cardCount++;
+  const idNum = String(cardCount).padStart(6, '0');
+
+  document.getElementById('card-name').textContent    = name;
+  document.getElementById('card-role').textContent    = role;
+  document.getElementById('card-region').textContent  = region;
+  document.getElementById('card-joined').textContent  = formatDate(dateVal);
+  document.getElementById('card-website').textContent = website;
+  document.getElementById('card-id-num').textContent  = 'ID · ' + idNum;
+  document.getElementById('barcode-txt').textContent  = 'PRISMAX · ' + idNum;
+
+  if(userPhoto) {
+    document.getElementById('card-photo').src = userPhoto;
+  }
+
+  buildBarcode('barcode-el');
+
+  const qrText = website.startsWith('http') ? website : `https://${website}`;
+  makeQR(document.getElementById('qr-mid-canvas'), qrText, 80);
+
+  // Show card & robot
+  const sec = document.getElementById('card-section');
+  sec.classList.add('visible');
+  document.getElementById('robot-wrap').classList.add('visible');
+
+  setTimeout(() => {
+    sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 100);
+}
+
+function downloadCard() {
+  const card = document.getElementById('id-card');
+  const robot = document.getElementById('robot-wrap');
+  if(robot) robot.style.display = 'none';
+
+  const scale = 3;
+  const w = card.offsetWidth * scale;
+  const h = card.offsetHeight * scale;
+
+  domtoimage.toPng(card, {
+    width: w,
+    height: h,
+    style: {
+      transform: 'scale(' + scale + ')',
+      transformOrigin: 'top left',
+      width: card.offsetWidth + 'px',
+      height: card.offsetHeight + 'px'
+    },
+    useCORS: true,
+    cacheBust: true
+  }).then(function(dataUrl) {
+    const link = document.createElement('a');
+    link.download = 'prismax-id-card.png';
+    link.href = dataUrl;
+    link.click();
+    if(robot) robot.style.display = 'block';
+  }).catch(function(err) {
+    console.error('dom-to-image failed, trying html2canvas...', err);
+    html2canvas(card, {
+      scale: 3,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#1a1008',
+      logging: false
+    }).then(canvas => {
+      const link = document.createElement('a');
+      link.download = 'prismax-id-card.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      if(robot) robot.style.display = 'block';
+    });
+  });
+}
+</script>
+</body>
+</html>
